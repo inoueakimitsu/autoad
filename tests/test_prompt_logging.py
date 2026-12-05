@@ -189,16 +189,17 @@ class TestPromptLoggingIntegration:
         # Simulate --no-logging option (LoggingManager is None)
         mock_get_logging_manager.return_value = None
         
-        with patch('builtins.print') as mock_print:
-            with patch('subprocess.Popen'):
-                # This should not log the prompt
-                # We'll verify by checking that log_prompt is not called
-                with patch('autoad.main.log_prompt') as mock_log_prompt:
-                    try:
-                        run_claude_with_prompt("Test prompt", 100, ["Read"], False)
-                    except:
-                        # We expect this to fail due to mocked subprocess
-                        pass
-                    
-                    # log_prompt should not be called
-                    mock_log_prompt.assert_not_called()
+        response = '{"type": "result", "result": "ok"}\n'
+        with (
+            patch('autoad.main.subprocess.Popen') as mock_popen,
+            patch('autoad.main.log_prompt') as mock_log_prompt,
+        ):
+            process = mock_popen.return_value.__enter__.return_value
+            process.stdout = StringIO(response)
+            process.stderr = StringIO()
+            process.wait.return_value = 0
+
+            result = run_claude_with_prompt("Test prompt", 100, ["Read"], False)
+
+        assert result == [response]
+        mock_log_prompt.assert_not_called()
